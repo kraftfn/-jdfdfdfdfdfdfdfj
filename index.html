@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Крестики-Нолики</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 5px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        .tab {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.7);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .tab.active {
+            background: white;
+            color: #667eea;
+        }
+
+        .content {
+            display: none;
+            animation: fadeIn 0.3s;
+        }
+
+        .content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Игровое поле */
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin: 20px 0;
+            aspect-ratio: 1;
+        }
+
+        .cell {
+            background: #f5f5f7;
+            border: none;
+            border-radius: 15px;
+            font-size: 48px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #667eea;
+        }
+
+        .cell:hover:not(:disabled) {
+            background: #e8eaf6;
+            transform: scale(0.95);
+        }
+
+        .cell:disabled {
+            cursor: not-allowed;
+        }
+
+        .cell.x {
+            color: #667eea;
+        }
+
+        .cell.o {
+            color: #764ba2;
+        }
+
+        /* Настройки игры */
+        .game-settings {
+            margin-bottom: 20px;
+        }
+
+        .difficulty-selector {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .difficulty-btn {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            background: white;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+            color: #666;
+        }
+
+        .difficulty-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f5f5f7;
+            color: #667eea;
+        }
+
+        /* Лидерборд */
+        .leaderboard-item {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            background: #f9f9fb;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            transition: all 0.2s;
+        }
+
+        .leaderboard-item:hover {
+            background: #f0f0f5;
+        }
+
+        .rank {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 16px;
+            margin-right: 15px;
+        }
+
+        .rank.gold { background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%); }
+        .rank.silver { background: linear-gradient(135deg, #C0C0C0 0%, #808080 100%); }
+        .rank.bronze { background: linear-gradient(135deg, #CD7F32 0%, #8B4513 100%); }
+
+        .player-info {
+            flex: 1;
+        }
+
+        .player-name {
+            font-weight: 600;
+            font-size: 16px;
+            margin-bottom: 4px;
+        }
+
+        .player-username {
+            font-size: 13px;
+            color: #888;
+        }
+
+        .player-stats {
+            text-align: right;
+        }
+
+        .score {
+            font-size: 20px;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .wins {
+            font-size: 12px;
+            color: #888;
+        }
+
+        /* Профиль */
+        .profile-header {
+            text-align: center;
+            padding: 20px 0;
+        }
+
+        .profile-avatar {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0 auto 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            color: white;
+            font-weight: 700;
+            overflow: hidden;
+        }
+
+        .profile-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .profile-name {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .profile-username {
+            color: #888;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+
+        .profile-rank {
+            display: inline-block;
+            padding: 8px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 15px;
+            background: #f9f9fb;
+            border-radius: 12px;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Приглашения */
+        .invitation-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px;
+            background: #f9f9fb;
+            border-radius: 12px;
+            margin-bottom: 10px;
+        }
+
+        .invitation-info {
+            flex: 1;
+        }
+
+        .invitation-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-accept, .btn-decline {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-accept {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-decline {
+            background: #f44336;
+            color: white;
+        }
+
+        /* Форма вызова игрока */
+        .challenge-form {
+            margin-top: 15px;
+        }
+
+        .input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 16px;
+            margin-bottom: 10px;
+            transition: border-color 0.3s;
+        }
+
+        .input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        /* Админ панель */
+        .admin-panel {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid #e0e0e0;
+        }
+
+        .admin-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #667eea;
+        }
+
+        /* Сообщение о результате */
+        .game-result {
+            text-align: center;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 18px;
+        }
+
+        .game-result.win {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .game-result.loss {
+            background: #f44336;
+            color: white;
+        }
+
+        .game-result.draw {
+            background: #FF9800;
+            color: white;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: white;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #888;
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+
+        @media (max-width: 380px) {
+            .cell {
+                font-size: 36px;
+            }
+            
+            .header h1 {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎯 Крестики-Нолики</h1>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('game')">Игра</button>
+            <button class="tab" onclick="switchTab('leaderboard')">Топ</button>
+            <button class="tab" onclick="switchTab('invitations')">Вызовы</button>
+            <button class="tab" onclick="switchTab('profile')">Профиль</button>
+        </div>
+
+        <!-- Вкладка: Игра -->
+        <div id="game" class="content active">
+            <div class="card">
+                <div class="game-settings">
+                    <h3 style="margin-bottom: 10px;">Режим игры</h3>
+                    <div class="difficulty-selector">
+                        <button class="difficulty-btn active" onclick="setDifficulty('easy')" data-difficulty="easy">
+                            😊 Легко
+                        </button>
+                        <button class="difficulty-btn" onclick="setDifficulty('medium')" data-difficulty="medium">
+                            🤔 Средне
+                        </button>
+                        <button class="difficulty-btn" onclick="setDifficulty('hard')" data-difficulty="hard">
+                            😈 Сложно
+                        </button>
+                    </div>
+                </div>
+
+                <div id="gameResult" class="game-result" style="display: none;"></div>
+
+                <div class="game-board" id="gameBoard">
+                    <button class="cell" onclick="makeMove(0)"></button>
+                    <button class="cell" onclick="makeMove(1)"></button>
+                    <button class="cell" onclick="makeMove(2)"></button>
+                    <button class="cell" onclick="makeMove(3)"></button>
+                    <button class="cell" onclick="makeMove(4)"></button>
+                    <button class="cell" onclick="makeMove(5)"></button>
+                    <button class="cell" onclick="makeMove(6)"></button>
+                    <button class="cell" onclick="makeMove(7)"></button>
+                    <button class="cell" onclick="makeMove(8)"></button>
+                </div>
+
+                <button class="btn btn-primary" onclick="resetGame()">🔄 Новая игра</button>
+
+                <div class="challenge-form">
+                    <h3 style="margin-bottom: 10px;">Вызвать игрока</h3>
+                    <input type="text" class="input" id="challengeUsername" placeholder="Введите @username">
+                    <button class="btn btn-secondary" onclick="sendChallenge()">⚔️ Отправить вызов</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Вкладка: Лидерборд -->
+        <div id="leaderboard" class="content">
+            <div class="card">
+                <h2 style="margin-bottom: 20px;">🏆 Топ игроков</h2>
+                <div id="leaderboardList" class="loading">Загрузка...</div>
+            </div>
+        </div>
+
+        <!-- Вкладка: Приглашения -->
+        <div id="invitations" class="content">
+            <div class="card">
+                <h2 style="margin-bottom: 20px;">⚔️ Входящие вызовы</h2>
+                <div id="invitationsList" class="loading">Загрузка...</div>
+            </div>
+        </div>
+
+        <!-- Вкладка: Профиль -->
+        <div id="profile" class="content">
+            <div class="card">
+                <div class="profile-header">
+                    <div class="profile-avatar" id="profileAvatar">👤</div>
+                    <div class="profile-name" id="profileName">Загрузка...</div>
+                    <div class="profile-username" id="profileUsername">@username</div>
+                    <div class="profile-rank" id="profileRank">#0</div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <div class="stat-value" id="statScore">0</div>
+                        <div class="stat-label">Очки</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="statPlayed">0</div>
+                        <div class="stat-label">Игр сыграно</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="statWon">0</div>
+                        <div class="stat-label">Побед</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="statLost">0</div>
+                        <div class="stat-label">Поражений</div>
+                    </div>
+                </div>
+
+                <div class="admin-panel" id="adminPanel" style="display: none;">
+                    <div class="admin-title">🔧 Админ панель</div>
+                    <input type="number" class="input" id="adminUserId" placeholder="User ID">
+                    <input type="number" class="input" id="adminNewScore" placeholder="Новый счет">
+                    <button class="btn btn-secondary" onclick="updateScore()">Изменить счет</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+
+        let currentUser = null;
+        let gameState = {
+            board: ['', '', '', '', '', '', '', '', ''],
+            currentPlayer: 'X',
+            gameActive: true,
+            difficulty: 'easy',
+            vsAI: true
+        };
+
+        // Инициализация
+        async function init() {
+            try {
+                // Получаем данные пользователя через WebApp API
+                const user = tg.initDataUnsafe?.user;
+                if (user) {
+                    currentUser = {
+                        user_id: user.id,
+                        username: user.username || '',
+                        first_name: user.first_name || 'Игрок'
+                    };
+                    
+                    // Загружаем данные
+                    await loadUserData();
+                    await loadLeaderboard();
+                    await loadInvitations();
+                }
+            } catch (error) {
+                console.error('Initialization error:', error);
+            }
+        }
+
+        // Переключение вкладок
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tabName).classList.add('active');
+
+            if (tabName === 'leaderboard') loadLeaderboard();
+            if (tabName === 'invitations') loadInvitations();
+            if (tabName === 'profile') loadUserData();
+        }
+
+        // Загрузка данных пользователя
+        async function loadUserData() {
+            try {
+                // Симуляция загрузки данных
+                // В реальном приложении данные будут передаваться через Telegram WebApp
+                const userData = {
+                    user_id: currentUser?.user_id || 0,
+                    username: currentUser?.username || '',
+                    first_name: currentUser?.first_name || 'Игрок',
+                    photo_url: null,
+                    games_played: 0,
+                    games_won: 0,
+                    games_lost: 0,
+                    games_draw: 0,
+                    score: 0,
+                    rank: 1
+                };
+
+                // Обновляем профиль
+                document.getElementById('profileName').textContent = userData.first_name;
+                document.getElementById('profileUsername').textContent = userData.username ? `@${userData.username}` : '';
+                document.getElementById('profileRank').textContent = `#${userData.rank} место`;
+                document.getElementById('statScore').textContent = userData.score;
+                document.getElementById('statPlayed').textContent = userData.games_played;
+                document.getElementById('statWon').textContent = userData.games_won;
+                document.getElementById('statLost').textContent = userData.games_lost;
+
+                // Показываем админ панель для админов
+                const ADMIN_IDS = []; // Добавьте ID админов
+                if (ADMIN_IDS.includes(userData.user_id)) {
+                    document.getElementById('adminPanel').style.display = 'block';
+                }
+
+                if (userData.photo_url) {
+                    document.getElementById('profileAvatar').innerHTML = `<img src="${userData.photo_url}" alt="Avatar">`;
+                } else {
+                    document.getElementById('profileAvatar').textContent = userData.first_name.charAt(0).toUpperCase();
+                }
+            } catch (error) {
+                console.error('Error loading user data:', error);
+            }
+        }
+
+        // Загрузка лидерборда
+        async function loadLeaderboard() {
+            const list = document.getElementById('leaderboardList');
+            list.innerHTML = '<div class="loading">Загрузка...</div>';
+
+            try {
+                // Симуляция данных
+                const leaderboard = [
+                    { user_id: 1, username: 'player1', first_name: 'Игрок 1', score: 1500, games_won: 50, games_played: 75 },
+                    { user_id: 2, username: 'player2', first_name: 'Игрок 2', score: 1300, games_won: 45, games_played: 70 },
+                    { user_id: 3, username: 'player3', first_name: 'Игрок 3', score: 1100, games_won: 40, games_played: 65 }
+                ];
+
+                if (leaderboard.length === 0) {
+                    list.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">🏆</div>
+                            <div>Пока нет игроков в топе</div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                list.innerHTML = leaderboard.map((player, index) => {
+                    let rankClass = '';
+                    if (index === 0) rankClass = 'gold';
+                    else if (index === 1) rankClass = 'silver';
+                    else if (index === 2) rankClass = 'bronze';
+
+                    return `
+                        <div class="leaderboard-item">
+                            <div class="rank ${rankClass}">${index + 1}</div>
+                            <div class="player-info">
+                                <div class="player-name">${player.first_name}</div>
+                                <div class="player-username">@${player.username || 'noname'}</div>
+                            </div>
+                            <div class="player-stats">
+                                <div class="score">${player.score}</div>
+                                <div class="wins">${player.games_won} побед</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) {
+                console.error('Error loading leaderboard:', error);
+                list.innerHTML = '<div class="empty-state">Ошибка загрузки</div>';
+            }
+        }
+
+        // Загрузка приглашений
+        async function loadInvitations() {
+            const list = document.getElementById('invitationsList');
+            list.innerHTML = '<div class="loading">Загрузка...</div>';
+
+            try {
+                const invitations = []; // Загрузка через WebApp API
+
+                if (invitations.length === 0) {
+                    list.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">⚔️</div>
+                            <div>Нет входящих вызовов</div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                list.innerHTML = invitations.map(inv => `
+                    <div class="invitation-item">
+                        <div class="invitation-info">
+                            <div class="player-name">${inv.first_name}</div>
+                            <div class="player-username">@${inv.username}</div>
+                        </div>
+                        <div class="invitation-actions">
+                            <button class="btn-accept" onclick="respondInvitation(${inv.invitation_id}, 'accepted')">✓</button>
+                            <button class="btn-decline" onclick="respondInvitation(${inv.invitation_id}, 'declined')">✗</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading invitations:', error);
+                list.innerHTML = '<div class="empty-state">Ошибка загрузки</div>';
+            }
+        }
+
+        // Игровая логика
+        function setDifficulty(level) {
+            gameState.difficulty = level;
+            document.querySelectorAll('.difficulty-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.difficulty === level) {
+                    btn.classList.add('active');
+                }
+            });
+        }
+
+        function makeMove(index) {
+            if (!gameState.gameActive || gameState.board[index] !== '') return;
+
+            gameState.board[index] = gameState.currentPlayer;
+            updateBoard();
+
+            const winner = checkWinner();
+            if (winner) {
+                endGame(winner);
+                return;
+            }
+
+            if (gameState.board.every(cell => cell !== '')) {
+                endGame('draw');
+                return;
+            }
+
+            gameState.currentPlayer = gameState.currentPlayer === 'X' ? 'O' : 'X';
+
+            if (gameState.vsAI && gameState.currentPlayer === 'O') {
+                setTimeout(makeAIMove, 500);
+            }
+        }
+
+        function makeAIMove() {
+            let move;
+            
+            if (gameState.difficulty === 'easy') {
+                move = makeRandomMove();
+            } else if (gameState.difficulty === 'medium') {
+                move = Math.random() < 0.5 ? makeSmartMove() : makeRandomMove();
+            } else {
+                move = makeSmartMove();
+            }
+
+            if (move !== -1) {
+                gameState.board[move] = 'O';
+                updateBoard();
+
+                const winner = checkWinner();
+                if (winner) {
+                    endGame(winner);
+                    return;
+                }
+
+                if (gameState.board.every(cell => cell !== '')) {
+                    endGame('draw');
+                    return;
+                }
+
+                gameState.currentPlayer = 'X';
+            }
+        }
+
+        function makeRandomMove() {
+            const emptyCells = gameState.board.map((cell, index) => cell === '' ? index : null).filter(i => i !== null);
+            return emptyCells[Math.floor(Math.random() * emptyCells.length)] || -1;
+        }
+
+        function makeSmartMove() {
+            // Проверка на возможность выигрыша
+            for (let i = 0; i < 9; i++) {
+                if (gameState.board[i] === '') {
+                    gameState.board[i] = 'O';
+                    if (checkWinner() === 'O') {
+                        gameState.board[i] = '';
+                        return i;
+                    }
+                    gameState.board[i] = '';
+                }
+            }
+
+            // Блокировка выигрыша игрока
+            for (let i = 0; i < 9; i++) {
+                if (gameState.board[i] === '') {
+                    gameState.board[i] = 'X';
+                    if (checkWinner() === 'X') {
+                        gameState.board[i] = '';
+                        return i;
+                    }
+                    gameState.board[i] = '';
+                }
+            }
+
+            // Центр
+            if (gameState.board[4] === '') return 4;
+
+            // Углы
+            const corners = [0, 2, 6, 8];
+            const emptyCorners = corners.filter(i => gameState.board[i] === '');
+            if (emptyCorners.length > 0) {
+                return emptyCorners[Math.floor(Math.random() * emptyCorners.length)];
+            }
+
+            return makeRandomMove();
+        }
+
+        function checkWinner() {
+            const lines = [
+                [0, 1, 2], [3, 4, 5], [6, 7, 8], // Горизонтали
+                [0, 3, 6], [1, 4, 7], [2, 5, 8], // Вертикали
+                [0, 4, 8], [2, 4, 6] // Диагонали
+            ];
+
+            for (const [a, b, c] of lines) {
+                if (gameState.board[a] && 
+                    gameState.board[a] === gameState.board[b] && 
+                    gameState.board[a] === gameState.board[c]) {
+                    return gameState.board[a];
+                }
+            }
+
+            return null;
+        }
+
+        function updateBoard() {
+            const cells = document.querySelectorAll('.cell');
+            cells.forEach((cell, index) => {
+                cell.textContent = gameState.board[index];
+                cell.disabled = gameState.board[index] !== '' || !gameState.gameActive;
+                cell.className = 'cell';
+                if (gameState.board[index] === 'X') cell.classList.add('x');
+                if (gameState.board[index] === 'O') cell.classList.add('o');
+            });
+        }
+
+        function endGame(result) {
+            gameState.gameActive = false;
+            const resultDiv = document.getElementById('gameResult');
+            resultDiv.style.display = 'block';
+
+            if (result === 'X') {
+                resultDiv.className = 'game-result win';
+                resultDiv.textContent = '🎉 Вы победили! +10 очков';
+                // Здесь отправка результата через WebApp API
+            } else if (result === 'O') {
+                resultDiv.className = 'game-result loss';
+                resultDiv.textContent = '😔 Вы проиграли! -5 очков';
+            } else {
+                resultDiv.className = 'game-result draw';
+                resultDiv.textContent = '🤝 Ничья! +0 очков';
+            }
+
+            setTimeout(() => {
+                resultDiv.style.display = 'none';
+            }, 3000);
+        }
+
+        function resetGame() {
+            gameState = {
+                board: ['', '', '', '', '', '', '', '', ''],
+                currentPlayer: 'X',
+                gameActive: true,
+                difficulty: gameState.difficulty,
+                vsAI: true
+            };
+            updateBoard();
+            document.getElementById('gameResult').style.display = 'none';
+        }
+
+        // Отправка вызова
+        async function sendChallenge() {
+            const username = document.getElementById('challengeUsername').value.replace('@', '');
+            if (!username) {
+                tg.showAlert('Введите username игрока');
+                return;
+            }
+
+            try {
+                // Отправка через WebApp API
+                tg.showAlert('Вызов отправлен!');
+                document.getElementById('challengeUsername').value = '';
+            } catch (error) {
+                tg.showAlert('Ошибка отправки вызова');
+            }
+        }
+
+        // Ответ на приглашение
+        async function respondInvitation(invitationId, status) {
+            try {
+                // Отправка через WebApp API
+                await loadInvitations();
+                tg.showAlert(status === 'accepted' ? 'Вызов принят!' : 'Вызов отклонен');
+            } catch (error) {
+                tg.showAlert('Ошибка ответа на вызов');
+            }
+        }
+
+        // Админ функция
+        async function updateScore() {
+            const userId = document.getElementById('adminUserId').value;
+            const newScore = document.getElementById('adminNewScore').value;
+
+            if (!userId || !newScore) {
+                tg.showAlert('Заполните все поля');
+                return;
+            }
+
+            try {
+                // Отправка через WebApp API
+                tg.showAlert('Счет обновлен!');
+                document.getElementById('adminUserId').value = '';
+                document.getElementById('adminNewScore').value = '';
+            } catch (error) {
+                tg.showAlert('Ошибка обновления счета');
+            }
+        }
+
+        // Запуск приложения
+        init();
+    </script>
+</body>
+</html>
